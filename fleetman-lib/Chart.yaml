@@ -1,0 +1,5 @@
+apiVersion: v2
+name: library-chart
+description:
+type: library
+version: 0.1.0
