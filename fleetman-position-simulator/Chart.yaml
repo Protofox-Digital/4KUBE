@@ -1,0 +1,10 @@
+apiVersion: v2
+name: fleetman-position-simulator
+description: Chart du simulateur de position
+type: application
+version: 0.1.0
+appVersion: "1.0.0"
+dependencies: 
+  - name: library-chart
+    version: 0.1.0
+    repository: "file://../fleetman-lib"
