@@ -1,17 +1,13 @@
 replicaCount: 1
-
 image:
   repository: mongo
-  tag: "8.0.17"
+  tag: 8.0.17
   pullPolicy: IfNotPresent
-
 service:
   type: ClusterIP
-  ports:
-    - name: mongo
-      port: 27017
-
-
+  ports: &id001
+  - name: mongo
+    port: 27017
 resources:
   requests:
     cpu: 100m
@@ -19,15 +15,62 @@ resources:
   limits:
     cpu: 500m
     memory: 512Mi
-
 probes:
   enabled: true
-
+  readiness:
+    tcpSocket:
+      port: mongo
+    initialDelaySeconds: 5
+  liveness:
+    tcpSocket:
+      port: mongo
+    initialDelaySeconds: 30
 persistence:
   size: 2Gi
-  storageClass: ""
-
+  storageClass: ''
 auth:
   existingSecret: fleetman-mongodb-auth
   usernameKey: username
   passwordKey: password
+ports: *id001
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 999
+  runAsGroup: 999
+  fsGroup: 999
+  seccompProfile:
+    type: RuntimeDefault
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+    - ALL
+volumes:
+- name: tmp
+  emptyDir: {}
+- name: data
+  persistentVolumeClaim:
+    claimName: '{{ include "fleetman-lib.fullname" . }}-data'
+- name: config-data
+  emptyDir: {}
+volumeMounts:
+- name: tmp
+  mountPath: /tmp
+- name: data
+  mountPath: /data/db
+- name: config-data
+  mountPath: /data/configdb
+strategy:
+  type: Recreate
+secretEnv:
+- name: MONGO_INITDB_ROOT_USERNAME
+  valueFrom:
+    secretKeyRef:
+      name: fleetman-mongodb-auth
+      key: username
+- name: MONGO_INITDB_ROOT_PASSWORD
+  valueFrom:
+    secretKeyRef:
+      name: fleetman-mongodb-auth
+      key: password

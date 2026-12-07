@@ -1,21 +1,52 @@
 replicaCount: 2
-
 image:
   repository: supinfo4kube/position-simulator
-  tag: "1.1.0"
+  tag: 1.1.0
   pullPolicy: IfNotPresent
-
-springProfile: "production-microservice"
-
-resources: 
+springProfile: production-microservice
+resources:
   requests:
     cpu: 10m
     memory: 128Mi
   limits:
     memory: 512Mi
-
+    cpu: 500m
 probes:
   enabled: true
-
+  readiness:
+    exec:
+      command:
+      - sh
+      - -c
+      - kill -0 1
+    initialDelaySeconds: 5
+  liveness:
+    exec:
+      command:
+      - sh
+      - -c
+      - kill -0 1
+    initialDelaySeconds: 30
 env:
-  SPRING_ACTIVEMQ_BROKER_URL: "tcp://fleetman-queue:61616"
+  SPRING_ACTIVEMQ_BROKER_URL: tcp://fleetman-queue:61616
+ports: []
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65534
+  runAsGroup: 65534
+  fsGroup: 65534
+  seccompProfile:
+    type: RuntimeDefault
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+    - ALL
+volumes:
+- name: tmp
+  emptyDir: {}
+volumeMounts:
+- name: tmp
+  mountPath: /tmp
+spreadReplicas: true

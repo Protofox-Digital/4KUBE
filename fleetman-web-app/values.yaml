@@ -1,18 +1,14 @@
 replicaCount: 2
-
 image:
   repository: supinfo4kube/web-app
-  tag: "1.1.0"
+  tag: 1.1.0
   pullPolicy: IfNotPresent
-
 service:
   type: ClusterIP
-  ports:
-    - name: http
-      port: 80
-      targetPort: 8080
-
-
+  ports: &id001
+  - name: http
+    port: 80
+    targetPort: 8080
 resources:
   requests:
     cpu: 100m
@@ -20,8 +16,41 @@ resources:
   limits:
     cpu: 500m
     memory: 512Mi
-
 probes:
   enabled: true
-
-apiGatewayUrl: "http://fleetman-api-gateway:8080/"
+  readiness:
+    tcpSocket:
+      port: http
+    initialDelaySeconds: 5
+  liveness:
+    tcpSocket:
+      port: http
+    initialDelaySeconds: 30
+apiGatewayUrl: http://fleetman-api-gateway:8080/
+ports: *id001
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65534
+  runAsGroup: 65534
+  fsGroup: 65534
+  seccompProfile:
+    type: RuntimeDefault
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+    - ALL
+volumes:
+- name: tmp
+  emptyDir: {}
+- name: nginx-config
+  configMap:
+    name: '{{ include "fleetman-lib.fullname" . }}-nginx'
+volumeMounts:
+- name: tmp
+  mountPath: /tmp
+- name: nginx-config
+  mountPath: /etc/nginx/nginx.conf
+  subPath: nginx.conf
+spreadReplicas: true
