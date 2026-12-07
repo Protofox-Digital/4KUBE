@@ -5,6 +5,8 @@ metadata:
   labels:
     {{- include "fleetman-lib.labels" . | nindent 4 }}
 spec:
+  strategy:
+    type: Recreate
   replicas: {{ .Values.replicaCount }}
   selector:
     matchLabels:
@@ -14,10 +16,28 @@ spec:
       labels:
         {{- include "fleetman-lib.labels" . | nindent 8 }}
     spec:
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ include "fleetman-lib.fullname" . }}-data
       containers:
         - name: fleetman-mongodb
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            - name: MONGO_INITDB_ROOT_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.auth.existingSecret }}
+                  key: {{ .Values.auth.usernameKey }}
+            - name: MONGO_INITDB_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.auth.existingSecret }}
+                  key: {{ .Values.auth.passwordKey }}
+          volumeMounts:
+            - name: data
+              mountPath: /data/db
           ports:
             {{- range .Values.service.ports }}
             - name: {{ .name }}

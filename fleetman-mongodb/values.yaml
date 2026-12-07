@@ -22,3 +22,12 @@ resources:
 
 probes:
   enabled: true
+
+persistence:
+  size: 2Gi
+  storageClass: ""
+
+auth:
+  existingSecret: fleetman-mongodb-auth
+  usernameKey: username
+  passwordKey: password

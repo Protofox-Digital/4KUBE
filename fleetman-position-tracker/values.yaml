@@ -23,3 +23,12 @@ probes:
 
 env:
   SPRING_ACTIVEMQ_BROKER_URL: "tcp://fleetman-queue:61616"
+  SPRING_DATA_MONGODB_HOST: fleetman-mongodb
+  SPRING_DATA_MONGODB_PORT: "27017"
+  SPRING_DATA_MONGODB_DATABASE: fleetman
+  SPRING_DATA_MONGODB_AUTHENTICATION_DATABASE: admin
+
+mongodb:
+  existingSecret: fleetman-mongodb-auth
+  usernameKey: username
+  passwordKey: password
