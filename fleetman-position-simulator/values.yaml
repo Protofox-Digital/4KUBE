@@ -16,3 +16,6 @@ resources:
 
 probes:
   enabled: true
+
+env:
+  SPRING_ACTIVEMQ_BROKER_URL: "tcp://fleetman-queue:61616"

@@ -14,14 +14,26 @@ spec:
       labels:
         {{- include "fleetman-lib.labels" . | nindent 8 }}
     spec:
+      volumes:
+        - name: nginx-config
+          configMap:
+            name: {{ include "fleetman-lib.fullname" . }}-nginx
+        - name: tmp
+          emptyDir: {}
       containers:
         - name: fleetman-web-app
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
+          volumeMounts:
+            - name: nginx-config
+              mountPath: /etc/nginx/nginx.conf
+              subPath: nginx.conf
+            - name: tmp
+              mountPath: /tmp
           ports:
             {{- range .Values.service.ports }}
             - name: {{ .name }}
-              containerPort: {{ .port }}
+              containerPort: {{ .targetPort | default .port }}
             {{- end }}
           {{- if .Values.probes.enabled }}
           readinessProbe:

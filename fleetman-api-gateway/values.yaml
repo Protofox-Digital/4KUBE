@@ -20,3 +20,6 @@ resources:
 
 probes:
   enabled: true
+
+env:
+  POSITION_TRACKER_URL: "http://fleetman-position-tracker:8080"
