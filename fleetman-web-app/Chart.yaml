@@ -1,0 +1,10 @@
+apiVersion: v2
+name: fleetman-web-app
+description: Chart for fleetman-web-app
+type: application
+version: 0.1.0
+appVersion: "1.1.0"
+dependencies:
+  - name: library-chart
+    version: 0.1.0
+    repository: "file://../fleetman-lib"
