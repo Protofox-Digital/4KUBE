@@ -1,0 +1,26 @@
+replicaCount: 1
+
+image:
+  repository: supinfo4kube/queue
+  tag: "1.1.0"
+  pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  ports:
+    - name: http
+      port: 8161
+    - name: jms
+      port: 61616
+
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+probes:
+  enabled: true
