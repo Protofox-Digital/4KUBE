@@ -27,7 +27,7 @@ probes:
     initialDelaySeconds: 30
 persistence:
   size: 2Gi
-  storageClass: ''
+  storageClass: fleetman-replicated
 auth:
   existingSecret: fleetman-mongodb-auth
   usernameKey: username
@@ -67,10 +67,10 @@ secretEnv:
 - name: MONGO_INITDB_ROOT_USERNAME
   valueFrom:
     secretKeyRef:
-      name: fleetman-mongodb-auth
-      key: username
+      name: '{{ .Values.auth.existingSecret }}'
+      key: '{{ .Values.auth.usernameKey }}'
 - name: MONGO_INITDB_ROOT_PASSWORD
   valueFrom:
     secretKeyRef:
-      name: fleetman-mongodb-auth
-      key: password
+      name: '{{ .Values.auth.existingSecret }}'
+      key: '{{ .Values.auth.passwordKey }}'

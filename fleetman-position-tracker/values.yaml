@@ -61,10 +61,10 @@ secretEnv:
 - name: SPRING_DATA_MONGODB_USERNAME
   valueFrom:
     secretKeyRef:
-      name: fleetman-mongodb-auth
-      key: username
+      name: '{{ .Values.mongodb.existingSecret }}'
+      key: '{{ .Values.mongodb.usernameKey }}'
 - name: SPRING_DATA_MONGODB_PASSWORD
   valueFrom:
     secretKeyRef:
-      name: fleetman-mongodb-auth
-      key: password
+      name: '{{ .Values.mongodb.existingSecret }}'
+      key: '{{ .Values.mongodb.passwordKey }}'

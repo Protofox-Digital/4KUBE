@@ -45,9 +45,16 @@ volumes:
 - name: tmp
   emptyDir: {}
 - name: data
-  emptyDir: {}
+  persistentVolumeClaim:
+    claimName: '{{ include "fleetman-lib.fullname" . }}-data'
 volumeMounts:
 - name: tmp
   mountPath: /tmp
 - name: data
   mountPath: /apache-activemq-5.17.3/data
+
+strategy:
+  type: Recreate
+persistence:
+  size: 2Gi
+  storageClass: fleetman-replicated

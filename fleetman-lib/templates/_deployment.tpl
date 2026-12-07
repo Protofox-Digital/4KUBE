@@ -25,7 +25,7 @@ spec:
       topologySpreadConstraints:
         - maxSkew: 1
           topologyKey: kubernetes.io/hostname
-          whenUnsatisfiable: ScheduleAnyway
+          whenUnsatisfiable: DoNotSchedule
           labelSelector:
             matchLabels:
               {{- include "fleetman-lib.selectorLabels" . | nindent 14 }}
@@ -58,7 +58,7 @@ spec:
               value: {{ $value | quote }}
             {{- end }}
             {{- with .Values.secretEnv }}
-            {{- toYaml . | nindent 12 }}
+            {{- tpl (toYaml .) $ | nindent 12 }}
             {{- end }}
           {{- end }}
           {{- if .Values.probes.enabled }}
