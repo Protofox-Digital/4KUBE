@@ -1,0 +1,10 @@
+apiVersion: v2
+name: fleetman-mongodb
+description: Chart for fleetman-mongodb
+type: application
+version: 0.1.0
+appVersion: "8.0.17"
+dependencies:
+  - name: library-chart
+    version: 0.1.0
+    repository: "file://../fleetman-lib"
