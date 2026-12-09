@@ -1,0 +1,21 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-tracker-mongo
+spec:
+  podSelector:
+    matchLabels:
+        app.kubernetes.io/name: fleetman-position-tracker
+  egress:
+  - to: 
+      - namespaceSelector:
+          matchLabels: 
+            kubernetes.io/metadata.name: fleetman
+        podSelector:
+          matchLabels:
+            app.kubernetes.io/name: fleetman-mongodb
+    ports: 
+      - port: 27017
+        protocol: TCP
+  policyTypes:
+  - Egress

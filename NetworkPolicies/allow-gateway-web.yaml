@@ -1,0 +1,21 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-gateway-web
+spec:
+  podSelector:
+    matchLabels:
+        app.kubernetes.io/name: fleetman-api-gateway
+  egress:
+  - to: 
+      - namespaceSelector:
+          matchLabels: 
+            kubernetes.io/metadata.name: fleetman
+        podSelector:
+          matchLabels:
+            app.kubernetes.io/name: fleetman-web-app
+    ports: 
+      - port: 8080
+        protocol: TCP
+  policyTypes:
+  - Egress
