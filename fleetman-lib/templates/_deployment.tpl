@@ -62,6 +62,10 @@ spec:
             {{- end }}
           {{- end }}
           {{- if .Values.probes.enabled }}
+          {{- with .Values.probes.startup }}
+          startupProbe:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           readinessProbe:
             {{- toYaml .Values.probes.readiness | nindent 12 }}
           livenessProbe:
