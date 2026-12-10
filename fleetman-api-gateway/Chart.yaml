@@ -2,9 +2,9 @@ apiVersion: v2
 name: fleetman-api-gateway
 description: Chart
 type: application
-version: 0.1.0
-appVersion: "1.0.0"
+version: 0.1.1
+appVersion: "1.1.0"
 dependencies: 
   - name: library-chart
-    version: 0.1.0
+    version: 0.1.1
     repository: "file://../fleetman-lib"

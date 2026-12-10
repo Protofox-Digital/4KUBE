@@ -50,3 +50,13 @@ volumeMounts:
 - name: tmp
   mountPath: /tmp
 spreadReplicas: true
+
+pdb:
+  enabled: true
+  minAvailable: 1
+
+strategy:
+  type: RollingUpdate
+  rollingUpdate:
+    maxUnavailable: 1
+    maxSurge: 0

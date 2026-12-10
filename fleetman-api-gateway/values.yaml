@@ -16,6 +16,11 @@ resources:
     cpu: 500m
 probes:
   enabled: true
+  startup:
+    tcpSocket:
+      port: http
+    periodSeconds: 5
+    failureThreshold: 24
   readiness:
     tcpSocket:
       port: http
@@ -49,3 +54,13 @@ volumeMounts:
 - name: tmp
   mountPath: /tmp
 spreadReplicas: true
+
+pdb:
+  enabled: true
+  minAvailable: 1
+
+strategy:
+  type: RollingUpdate
+  rollingUpdate:
+    maxUnavailable: 1
+    maxSurge: 0

@@ -32,6 +32,7 @@ kubectl apply -f storage/storageclass.yaml
 for component in mongodb queue position-tracker api-gateway position-simulator web-app; do
   helm upgrade --install "fleetman-$component" "./fleetman-$component" -n fleetman
 done
+kubectl apply -f NetworkPolicies/
 ```
 
 Stateless components have two replicas spread across worker hostnames.
@@ -48,10 +49,41 @@ queue messages. Nonpersistent or unacknowledged messages may be lost or
 redelivered. This is recovery, not zero-downtime database or broker HA.
 Never force detach a volume until the old writer is fenced.
 
-Validate on a real cluster: check pod placement and healthy Longhorn replicas,
-write test data, stop one worker, monitor pod recovery and verify the data
-and queue after recovery. Record the observed outage and recovery time.
-Do not claim a successful failover until this test has been performed.
+Stateless Deployments use a PodDisruptionBudget with `minAvailable: 1`.
+Their rolling update strategy allows one unavailable replica and no surge Pod,
+so the hard hostname spread constraint does not deadlock an update. The API
+Gateway and Position Tracker also use a startup probe to protect their slower
+Spring Boot startup from premature liveness restarts.
+
+### Validation on Stella (10 Dec 2026)
+
+The three-node K3s test cluster was used with two workers. The two Longhorn
+replicas for MongoDB and ActiveMQ were placed on different workers.
+
+- Stopping `4kube-node3` made it `NotReady`; the workloads on `4kube-node2`
+  remained available. A request from the Web App to the API Gateway returned
+  HTTP 200 while the worker was down.
+- MongoDB continued accepting writes: the Fleetman document count increased
+  from 15,507 to 16,227 during the outage window.
+- Both stateful volumes became `degraded` while one replica was unavailable.
+  After the worker returned, the failed replica resources were removed so
+  Longhorn could rebuild them. Both volumes returned to `healthy` with two
+  running replicas, one on each worker.
+- The worker was restored before the default 300-second Pod eviction
+  toleration expired. Automatic rescheduling after that timeout was therefore
+  not measured. No precise recovery-time objective was recorded.
+
+This validates continued service from the surviving worker and storage
+recovery after the worker returns. It does not demonstrate zero downtime or
+automatic replacement while the failed worker remains offline.
+
+## Network policies
+
+Apply `NetworkPolicies/` after creating the namespace and deploying the charts.
+The namespace uses default-deny ingress and egress, with explicit rules for
+DNS, simulator-to-queue, tracker-to-queue and MongoDB, Web-App-to-API-Gateway,
+and API-Gateway-to-Position-Tracker traffic. The Envoy ingress rule belongs
+to the separate Gateway API part.
 
 partie 2
 # Exposer `fleetman-web-app` avec Envoy Gateway

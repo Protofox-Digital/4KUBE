@@ -54,3 +54,13 @@ volumeMounts:
   mountPath: /etc/nginx/nginx.conf
   subPath: nginx.conf
 spreadReplicas: true
+
+pdb:
+  enabled: true
+  minAvailable: 1
+
+strategy:
+  type: RollingUpdate
+  rollingUpdate:
+    maxUnavailable: 1
+    maxSurge: 0

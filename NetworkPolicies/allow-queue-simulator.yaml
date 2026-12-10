@@ -2,20 +2,17 @@ apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: allow-queue-simulator
+  namespace: fleetman
 spec:
   podSelector:
     matchLabels:
-        app.kubernetes.io/name: fleetman-queue
-  ingress:
-  - from: 
-      - namespaceSelector:
-          matchLabels: 
-            kubernetes.io/metadata.name: fleetman
-        podSelector:
-          matchLabels:
-            app.kubernetes.io/name: fleetman-position-simulator
-    ports: 
-      - port: 61616
-        protocol: TCP
+      app.kubernetes.io/name: fleetman-queue
   policyTypes:
-  - Ingress
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: fleetman-position-simulator
+      ports:
+        - { protocol: TCP, port: 61616 }

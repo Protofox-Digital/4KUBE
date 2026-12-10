@@ -2,20 +2,17 @@ apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: allow-tracker-queue
+  namespace: fleetman
 spec:
   podSelector:
     matchLabels:
-        app.kubernetes.io/name: fleetman-position-tracker
-  egress:
-  - to: 
-      - namespaceSelector:
-          matchLabels: 
-            kubernetes.io/metadata.name: fleetman
-        podSelector:
-          matchLabels:
-            app.kubernetes.io/name: fleetman-queue
-    ports: 
-      - port: 61616
-        protocol: TCP
+      app.kubernetes.io/name: fleetman-position-tracker
   policyTypes:
-  - Egress
+    - Egress
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: fleetman-queue
+      ports:
+        - { protocol: TCP, port: 61616 }
