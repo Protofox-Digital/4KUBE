@@ -25,7 +25,13 @@ The tracker uses the same credentials and the admin authentication database.
 Prerequisites: at least two eligible workers with enough capacity, a surviving
 control plane, and a working Longhorn installation with replica scheduling
 across distinct workers. Longhorn runs outside the fleetman namespace.
-Apply storage/storageclass.yaml before installing the charts.
+Apply storage/storageclass.yaml before installing the charts. Configure Longhorn
+with `defaultSettings.nodeDownPodDeletionPolicy=delete-deployment-pod` at
+installation, or update the existing Longhorn setting:
+
+```sh
+kubectl -n longhorn-system patch settings.longhorn.io node-down-pod-deletion-policy --type=merge -p '{"value":"delete-deployment-pod"}'
+```
 
 ```sh
 kubectl apply -f storage/storageclass.yaml
@@ -36,6 +42,8 @@ kubectl apply -f NetworkPolicies/
 ```
 
 Stateless components have two replicas spread across worker hostnames.
+The spread constraint honors node taints and separates rollout revisions,
+allowing replacement replicas on the surviving eligible worker.
 MongoDB and ActiveMQ each have one instance and a dedicated ReadWriteOnce
 PVC. Longhorn stores two copies of each volume on separate workers.
 The Retain reclaim policy protects the backing volume from automatic deletion
@@ -76,6 +84,15 @@ replicas for MongoDB and ActiveMQ were placed on different workers.
 This validates continued service from the surviving worker and storage
 recovery after the worker returns. It does not demonstrate zero downtime or
 automatic replacement while the failed worker remains offline.
+
+A second test stopped the worker hosting both stateful workloads. Kubernetes
+evicted the six affected Pods after 300 seconds. After correcting the spread
+constraint and Longhorn deletion policy during the outage, both volumes
+attached to the surviving worker and MongoDB and ActiveMQ became Ready.
+Nine of ten application Pods were Ready; the remaining gateway replica
+restarted under severe resource pressure on the 2 GiB, 2 vCPU worker.
+A clean repeat of the automatic failover and post-failover data integrity
+verification were not performed.
 
 ## Network policies
 
