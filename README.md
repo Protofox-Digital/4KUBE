@@ -1,5 +1,63 @@
 # Fleetman
 
+partie 1
+# Packaging avec Helm
+
+## 1.1 - library chart Helm
+
+`fleetman-lib` est un chart Helm de type library (nom du chart : `library-chart`).
+Il ne génère aucune ressource à lui seul : il fournit uniquement des templates nommés, partagés par tous les charts des composants, afin que la logique commune ne soit écrite qu'une seule fois.
+
+Tout ce qui diffère d'un composant à l'autre est lu dans `values.yaml`(image, tag, replicas, port, volumes, contexte de sécurité ...). Les templates ne contiennent donc aucune valeur propre à un composant.
+
+La library est utilisée comme dépendance locale et empaquetée dans le dossier `charts` de chaque chart avec `helm dependency update`.
+
+```sh
+# vérifier la library
+helm lint ./fleetman-lib
+
+# l'empaqueter dans un chart de composant (crée charts/library-chart-<version>.tgz)
+helm dependency update ./fleetman-mongodb
+ls ./fleetman-mongodb/charts
+```
+
+## 1.2 - Charts des composants
+
+Il y a un chart par composant : `fleetman-mongodb`, `fleetman-queue`, `fleetman-position-tracker`,`fleetman-position-simulator`, `fleetman-api-gateway` et `fleetman-web-app`.
+
+Chaque chart est léger. Son `templates/deployment.yaml` tient en une seule ligne, `{{- include "fleetman-lib.deployment" . }}`, et `service.yaml` ainsi que `pdb.yaml` fonctionnent de la même façon. Seules les ressources vraiment spécifiques restent dans le chart : les PVC (MongoDB, queue) et la ConfigMap nginx (web app).
+
+Tout ce qui est configurable se trouve dans `values.yaml`:
+- dépôt de l'image et tag figé;
+- `replicaCount` (2 pour les composants sans état, 1 pour MongoDB et la queue) ;
+- `resources` avec `requests` et `limits` ;
+- `ports`, `env`, `springProfile` et `secretEnv` ;
+- `podSecurityContext`, `securityContext`, `volumes` et `volumeMounts`.
+
+Vérification de tous les charts :
+
+```sh
+for component in mongodb queue position-tracker api-gateway position-simulator web-app; do
+  helm dependency update "./fleetman-$component"
+  helm lint "./fleetman-$component"
+done
+
+# inspecter le rendu d'un chart sans l'installer
+helm template fleetman-mongodb ./fleetman-mongodb -n fleetman
+```
+
+
+## 1.3 - ClusterIP
+
+Chaque composant appelé par un autre dispose d'un Service `ClusterIP` généré par `fleetman-lib.service`.
+
+Le Position Simulator n'a pas de Service, car personne ne s'y connecte (il ne fait que produire des messages). 
+
+```sh
+# vérifier les Services et leur type
+kubectl get svc -n fleetman
+```
+
 ## 1.4 - MongoDB
 
 Create the namespace and a Secret before installing the charts.
@@ -94,7 +152,19 @@ restarted under severe resource pressure on the 2 GiB, 2 vCPU worker.
 A clean repeat of the automatic failover and post-failover data integrity
 verification were not performed.
 
-## Network policies
+## 1.6 - Moindre Privilège 
+
+Namespace : `namespace.yaml` applique le profil Pod Security Standards `restricted` (labels `enforce`, `audit` et `warn`). Tout Pod non conforme est refusé à l'admission.
+
+Pods et conteneurs : chaque chart définit, via `values.yaml`:
+- `runAsNonRoot: true` avec un UID/GID fixe non nul (999 pour MongoDB, 65534 pour les autres composants) et `fsGroup` pour que les volumes montés soient accessibles en écriture ;
+- `seccompProfile: RuntimeDefault` ;
+- `allowPrivilegeEscalation: false` ;
+- `capabilities.drop: [ALL]` ;
+- `readOnlyRootFilesystem: true`.
+
+
+## 1.7 - Network policies
 
 Apply `NetworkPolicies/` after creating the namespace and deploying the charts.
 The namespace uses default-deny ingress and egress, with explicit rules for
