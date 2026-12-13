@@ -1,4 +1,4 @@
-replicaCount: 3
+replicaCount: 5
 image:
   repository: supinfo4kube/web-app
   tag: 1.1.0
