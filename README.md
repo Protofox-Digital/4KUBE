@@ -306,7 +306,7 @@ Le Service doit avoir des points de terminaison et être de type `ClusterIP`.
 
 Les politiques réseau de la partie 1 refusent par défaut le trafic entrant et sortant. Il faut conserver cette protection et ajouter une règle autorisant uniquement les Pods du proxy Envoy à joindre les Pods de la Web App sur leur port HTTP (8080).
 
-Le fichier `gateway/networkpolicy.yaml` n'est pas encore présent dans le dépôt. Cette règle reste donc à implémenter et à vérifier avant de considérer l'accès externe comme fonctionnel.
+Le fichier `gateway/networkpolicy.yaml` ajoute une règle pour permettre au proxy Envoy de joindre la Web App sur le port 8080.
 
 ### 2.9 - Tester (cluster local)
 
