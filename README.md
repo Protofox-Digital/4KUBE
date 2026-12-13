@@ -1,5 +1,69 @@
 # Fleetman
 
+## Présentation
+
+Fleetman est une application composée de plusieurs services permettant de simuler et de suivre des véhicules.
+
+Ce projet a pour objectif de déployer l'application sur un cluster Kubernetes à l'aide de Helm. Il met en œuvre plusieurs mécanismes permettant de faciliter le déploiement, de sécuriser les composants et d'assurer la continuité du service en cas de panne d'un nœud worker.
+
+Dépôt distant : https://github.com/Protofox-Digital/4KUBE
+
+### Architecture
+
+L'application Fleetman est composée de six composants qui communiquent entre eux pour assurer la simulation, le suivi et l'affichage des véhicules.
+
+Chaque composant possède un rôle précis :
+- Position Simulator : simule les déplacements des véhicules et envoie les informations à la file d'attente.
+- Queue (ActiveMQ) : reçoit et transmet les messages produits par le simulateur.
+- Position Tracker : récupère les messages de la file d'attente, traite les positions des véhicules et les enregistre dans MongoDB.
+- MongoDB : stocke les informations relatives aux véhicules et à leurs positions.
+- API Gateway : permet à l'interface web d'accéder aux données fournies par les services backend.
+- Web App : fournit l'interface graphique permettant de visualiser les informations de suivi des véhicules.
+
+### Prérequis
+
+Pour déployer Fleetman, les éléments suivants sont nécessaires :
+- Au moins 8 Gio de mémoire disponibles pour l'environnement du cluster
+- Au moins trois nœuds : un nœud de contrôle et deux workers
+- Helm 3 pour installer et gérer les charts
+
+
+### Communication entre les composants
+
+Le fonctionnement de l'application repose sur deux principaux flux :
+
+- Flux de simulation : le Position Simulator génère les positions des véhicules et les transmet à Queue (ActiveMQ). Le Position Tracker récupère ensuite ces messages et enregistre les informations dans MongoDB.
+- Flux d'affichage : l'utilisateur accède à la Web App, qui communique avec l'API Gateway. Celle-ci transmet les requêtes au Position Tracker afin de récupérer les informations nécessaires à l'affichage.
+
+Les communications internes entre les composants sont assurées par des Services Kubernetes de type `ClusterIP`. L'accès externe à l'application est géré par Envoy Gateway et la Gateway API.
+
+### Organisation du dépôt
+
+Le dépôt est organisé autour des charts Helm des différents composants de Fleetman, d'une library chart et de plusieurs dossiers contenant les configurations Kubernetes.
+
+
+Les principaux éléments du dépôt sont les suivants :
+- fleetman-lib/ : contient le library chart helm. Il regroupe les modèles communs utilisés par les charts des composants.
+- fleetman-mongodb/ : chart Helm permettant de déployer la base de données MongoDB.
+- fleetman-queue/ : chart Helm permettant de déployer ActiveMQ.
+- fleetman-position-tracker/ : chart Helm du service chargé de traiter et d'enregistrer les positions des véhicules.
+- fleetman-position-simulator/ : chart Helm du service qui simule les déplacements des véhicules.
+- fleetman-api-gateway/ : chart Helm du service qui expose les fonctionnalités backend à la Web App.
+- fleetman-web-app/ : chart Helm de l'interface web.
+- NetworkPolicies/ : contient les règles qui contrôlent les communications réseau entre les composants.
+- gateway/ : contient les ressources de configuration d'Envoy Gateway et de la Gateway API.
+- storage/ : contient la configuration du StorageClass utilisé pour le stockage persistant avec Longhorn.
+
+Le dépôt contient également le fichier namespace.yaml, qui définit le namespace Kubernetes fleetman et ses paramètres de sécurité, ainsi que ce fichier README.md, qui documente l'installation et le fonctionnement du projet.
+
+Chaque chart de composant possède sa propre structure, organisée autour de trois éléments principaux :
+- Chart.yaml : décrit le chart et ses dépendances.
+- values.yaml : regroupe les paramètres configurables du composant.
+- templates/ : contient les modèles Helm utilisés pour générer les ressources Kubernetes.
+
+Les dépendances de la library chart sont empaquetées dans le dossier charts/ de chaque composant.
+
+
 ## Partie 1 - Empaquetage avec Helm
 
 ### 1.1 - Chart de bibliothèque Helm
