@@ -26,7 +26,9 @@ Pour déployer Fleetman, les éléments suivants sont nécessaires :
 - Au moins 8 Gio de mémoire disponibles pour l'environnement du cluster
 - Au moins trois nœuds : un nœud de contrôle et deux workers
 - Helm 3 pour installer et gérer les charts
-
+- `kubectl` configuré pour accéder au cluster
+- Longhorn installé et opérationnel sur les deux workers pour le stockage persistant
+- Un accès aux registres d'images et au registre OCI d'Envoy Gateway
 
 ### Communication entre les composants
 
@@ -37,13 +39,36 @@ Le fonctionnement de l'application repose sur deux principaux flux :
 
 Les communications internes entre les composants sont assurées par des Services Kubernetes de type `ClusterIP`. L'accès externe à l'application est géré par Envoy Gateway et la Gateway API.
 
+```mermaid
+flowchart TD
+    U[Utilisateur] -->|HTTP 80| E[Envoy Gateway]
+    E -->|HTTP 80| W[Web App]
+    W -->|HTTP 8080| A[API Gateway]
+    A -->|HTTP 8080| T[Position Tracker]
+    S[Position Simulator] -->|JMS 61616| Q[ActiveMQ]
+    T -->|JMS 61616| Q
+    T -->|TCP 27017| M[MongoDB]
+    Q --- V1[PVC Longhorn]
+    M --- V2[PVC Longhorn]
+```
+
+| Composant | Répliques | Ports du Service | Stockage persistant |
+| --- | ---: | --- | --- |
+| Position Simulator | 2 | Aucun | Non |
+| ActiveMQ | 1 | 8161, 61616 | Oui |
+| Position Tracker | 2 | 8080 | Non |
+| MongoDB | 1 | 27017 | Oui |
+| API Gateway | 2 | 8080 | Non |
+| Web App | 2 | 80 (conteneur : 8080) | Non |
+
+Les valeurs correspondent à la configuration par défaut des charts. Les volumes persistants utilisent la StorageClass `fleetman-replicated`, avec deux répliques Longhorn par volume.
+
 ### Organisation du dépôt
 
-Le dépôt est organisé autour des charts Helm des différents composants de Fleetman, d'une library chart et de plusieurs dossiers contenant les configurations Kubernetes.
-
+Le dépôt est organisé autour des charts Helm des différents composants de Fleetman, d'un chart de bibliothèque et de plusieurs dossiers contenant les configurations Kubernetes.
 
 Les principaux éléments du dépôt sont les suivants :
-- fleetman-lib/ : contient le library chart helm. Il regroupe les modèles communs utilisés par les charts des composants.
+- fleetman-lib/ : contient le chart de bibliothèque Helm. Il regroupe les modèles communs utilisés par les charts des composants.
 - fleetman-mongodb/ : chart Helm permettant de déployer la base de données MongoDB.
 - fleetman-queue/ : chart Helm permettant de déployer ActiveMQ.
 - fleetman-position-tracker/ : chart Helm du service chargé de traiter et d'enregistrer les positions des véhicules.
@@ -61,8 +86,28 @@ Chaque chart de composant possède sa propre structure, organisée autour de tro
 - values.yaml : regroupe les paramètres configurables du composant.
 - templates/ : contient les modèles Helm utilisés pour générer les ressources Kubernetes.
 
-Les dépendances de la library chart sont empaquetées dans le dossier charts/ de chaque composant.
+Les dépendances du chart de bibliothèque sont empaquetées dans le dossier charts/ de chaque composant.
 
+### Ordre de déploiement
+
+Depuis la racine du dépôt, sur un cluster disposant des prérequis :
+
+1. Vérifier les nœuds avec `kubectl get nodes` et la disponibilité de Longhorn avec `kubectl -n longhorn-system get pods`.
+2. Créer le namespace et le Secret MongoDB en suivant la section 1.4.
+3. Vérifier les dépendances Helm et les charts en suivant la section 1.2.
+4. Configurer Longhorn, appliquer la StorageClass et déployer les six composants puis les politiques réseau en suivant la section 1.5.
+5. Installer Envoy Gateway et appliquer les ressources Gateway API en suivant la partie 2. La politique réseau d'accès depuis Envoy reste à compléter (voir section 2.8).
+
+Vérifier ensuite les ressources applicatives :
+
+```bash
+helm list -n fleetman
+kubectl get pods,svc,pvc -n fleetman
+kubectl get pdb,networkpolicy -n fleetman
+kubectl get storageclass fleetman-replicated
+```
+
+Les Pods doivent être prêts et les PVC à l'état `Bound`. En cas de problème, consulter les événements du namespace et les journaux du composant concerné.
 
 ## Partie 1 - Empaquetage avec Helm
 
@@ -227,15 +272,15 @@ kubectl get crd | grep gateway
 
 ### 2.3 - GatewayClass
 
-`gateway/gatewayclass.yaml` :
+Le fichier `gateway/gatewayclass.yaml` définit la classe `envoy-gateway-class` et désigne le contrôleur Envoy Gateway.
 
 ### 2.4 - Gateway
 
-`gateway/gateway.yaml` :
+Le fichier `gateway/gateway.yaml` définit la Gateway `fleetman-gateway` dans le namespace `fleetman`. Elle utilise la classe précédente, écoute en HTTP sur le port 80 et accepte uniquement les routes du même namespace.
 
 ### 2.5 - HTTPRoute
 
-`gateway/httproute.yaml` :
+Le fichier `gateway/httproute.yaml` rattache la route `fleetman-web-route` à cette Gateway et transmet les requêtes dont le chemin commence par `/` au Service `fleetman-web-app` sur le port 80.
 
 ### 2.6 - Appliquer et vérifier
 
@@ -259,13 +304,9 @@ Le Service doit avoir des points de terminaison et être de type `ClusterIP`.
 
 ### 2.8 - Politique réseau
 
-Si le namespace `fleetman` refuse le trafic par défaut, conserver cette politique et autoriser seulement le flux d'Envoy.
+Les politiques réseau de la partie 1 refusent par défaut le trafic entrant et sortant. Il faut conserver cette protection et ajouter une règle autorisant uniquement les Pods du proxy Envoy à joindre les Pods de la Web App sur leur port HTTP (8080).
 
-`gateway/networkpolicy.yaml` :
-
-```bash
-kubectl apply -f gateway/networkpolicy.yaml
-```
+Le fichier `gateway/networkpolicy.yaml` n'est pas encore présent dans le dépôt. Cette règle reste donc à implémenter et à vérifier avant de considérer l'accès externe comme fonctionnel.
 
 ### 2.9 - Tester (cluster local)
 
