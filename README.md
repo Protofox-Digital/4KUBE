@@ -1,19 +1,18 @@
 # Fleetman
 
-partie 1
-# Packaging avec Helm
+## Partie 1 - Empaquetage avec Helm
 
-## 1.1 - library chart Helm
+### 1.1 - Chart de bibliothèque Helm
 
-`fleetman-lib` est un chart Helm de type library (nom du chart : `library-chart`).
-Il ne génère aucune ressource à lui seul : il fournit uniquement des templates nommés, partagés par tous les charts des composants, afin que la logique commune ne soit écrite qu'une seule fois.
+`fleetman-lib` est un chart Helm de type `library` (nom du chart : `library-chart`).
+Il ne génère aucune ressource à lui seul : il fournit uniquement des modèles nommés, partagés par tous les charts des composants, afin que la logique commune ne soit écrite qu'une seule fois.
 
-Tout ce qui diffère d'un composant à l'autre est lu dans `values.yaml`(image, tag, replicas, port, volumes, contexte de sécurité ...). Les templates ne contiennent donc aucune valeur propre à un composant.
+Tout ce qui diffère d'un composant à l'autre est lu dans `values.yaml` (image, tag, répliques, port, volumes, contexte de sécurité ...). Les modèles ne contiennent donc aucune valeur propre à un composant.
 
-La library est utilisée comme dépendance locale et empaquetée dans le dossier `charts` de chaque chart avec `helm dependency update`.
+La bibliothèque est utilisée comme dépendance locale et empaquetée dans le dossier `charts` de chaque chart avec `helm dependency update`.
 
-```sh
-# vérifier la library
+```bash
+# vérifier la bibliothèque
 helm lint ./fleetman-lib
 
 # l'empaqueter dans un chart de composant (crée charts/library-chart-<version>.tgz)
@@ -21,14 +20,14 @@ helm dependency update ./fleetman-mongodb
 ls ./fleetman-mongodb/charts
 ```
 
-## 1.2 - Charts des composants
+### 1.2 - Charts des composants
 
-Il y a un chart par composant : `fleetman-mongodb`, `fleetman-queue`, `fleetman-position-tracker`,`fleetman-position-simulator`, `fleetman-api-gateway` et `fleetman-web-app`.
+Il y a un chart par composant : `fleetman-mongodb`, `fleetman-queue`, `fleetman-position-tracker`, `fleetman-position-simulator`, `fleetman-api-gateway` et `fleetman-web-app`.
 
-Chaque chart est léger. Son `templates/deployment.yaml` tient en une seule ligne, `{{- include "fleetman-lib.deployment" . }}`, et `service.yaml` ainsi que `pdb.yaml` fonctionnent de la même façon. Seules les ressources vraiment spécifiques restent dans le chart : les PVC (MongoDB, queue) et la ConfigMap nginx (web app).
+Chaque chart est léger. Son `templates/deployment.yaml` tient en une seule ligne, `{{- include "fleetman-lib.deployment" . }}`, et `service.yaml` ainsi que `pdb.yaml` fonctionnent de la même façon. Seules les ressources vraiment spécifiques restent dans le chart : les PVC (MongoDB, queue) et la ConfigMap Nginx (web app).
 
-Tout ce qui est configurable se trouve dans `values.yaml`:
-- dépôt de l'image et tag figé;
+Tout ce qui est configurable se trouve dans `values.yaml` :
+- dépôt de l'image et tag figé ;
 - `replicaCount` (2 pour les composants sans état, 1 pour MongoDB et la queue) ;
 - `resources` avec `requests` et `limits` ;
 - `ports`, `env`, `springProfile` et `secretEnv` ;
@@ -36,7 +35,7 @@ Tout ce qui est configurable se trouve dans `values.yaml`:
 
 Vérification de tous les charts :
 
-```sh
+```bash
 for component in mongodb queue position-tracker api-gateway position-simulator web-app; do
   helm dependency update "./fleetman-$component"
   helm lint "./fleetman-$component"
@@ -46,27 +45,25 @@ done
 helm template fleetman-mongodb ./fleetman-mongodb -n fleetman
 ```
 
-
-## 1.3 - ClusterIP
+### 1.3 - Services ClusterIP
 
 Chaque composant appelé par un autre dispose d'un Service `ClusterIP` généré par `fleetman-lib.service`.
 
-Le Position Simulator n'a pas de Service, car personne ne s'y connecte (il ne fait que produire des messages). 
+Le Position Simulator n'a pas de Service, car personne ne s'y connecte (il ne fait que produire des messages).
 
-```sh
+```bash
 # vérifier les Services et leur type
 kubectl get svc -n fleetman
 ```
 
-## 1.4 - MongoDB
+### 1.4 - MongoDB
 
-Create the namespace and a Secret before installing the charts.
-Use the same Secret for MongoDB and the position tracker.
+Créer le namespace et un Secret avant d'installer les charts. Utiliser le même Secret pour MongoDB et le Position Tracker.
 
-```sh
+```bash
 kubectl apply -f namespace.yaml
-read -r -p "MongoDB username: " MONGO_USER
-read -r -s -p "MongoDB password: " MONGO_PASSWORD
+read -r -p "Identifiant MongoDB : " MONGO_USER
+read -r -s -p "Mot de passe MongoDB : " MONGO_PASSWORD
 echo
 kubectl -n fleetman create secret generic fleetman-mongodb-auth \
   --from-literal=username="$MONGO_USER" \
@@ -74,24 +71,19 @@ kubectl -n fleetman create secret generic fleetman-mongodb-auth \
 unset MONGO_USER MONGO_PASSWORD
 ```
 
-MongoDB initializes its admin account on an empty data volume.
-Changing the Secret alone does not rotate an existing database password.
-The tracker uses the same credentials and the admin authentication database.
+MongoDB initialise son compte administrateur sur un volume de données vide. Modifier uniquement le Secret ne change pas le mot de passe d'une base existante. Le Position Tracker utilise les mêmes identifiants et la base d'authentification `admin`.
 
-## 1.5 - Worker failure
+### 1.5 - Défaillance d'un nœud worker
 
-Prerequisites: at least two eligible workers with enough capacity, a surviving
-control plane, and a working Longhorn installation with replica scheduling
-across distinct workers. Longhorn runs outside the fleetman namespace.
-Apply storage/storageclass.yaml before installing the charts. Configure Longhorn
-with `defaultSettings.nodeDownPodDeletionPolicy=delete-deployment-pod` at
-installation, or update the existing Longhorn setting:
+Prérequis : au moins deux workers éligibles disposant de ressources suffisantes, un plan de contrôle restant opérationnel et une installation fonctionnelle de Longhorn permettant de répartir les répliques sur des workers distincts. Longhorn fonctionne en dehors du namespace `fleetman`.
 
-```sh
+Appliquer `storage/storageclass.yaml` avant d'installer les charts. Configurer Longhorn avec `defaultSettings.nodeDownPodDeletionPolicy=delete-deployment-pod` lors de son installation, ou modifier le paramètre existant :
+
+```bash
 kubectl -n longhorn-system patch settings.longhorn.io node-down-pod-deletion-policy --type=merge -p '{"value":"delete-deployment-pod"}'
 ```
 
-```sh
+```bash
 kubectl apply -f storage/storageclass.yaml
 for component in mongodb queue position-tracker api-gateway position-simulator web-app; do
   helm upgrade --install "fleetman-$component" "./fleetman-$component" -n fleetman
@@ -99,85 +91,55 @@ done
 kubectl apply -f NetworkPolicies/
 ```
 
-Stateless components have two replicas spread across worker hostnames.
-The spread constraint honors node taints and separates rollout revisions,
-allowing replacement replicas on the surviving eligible worker.
-MongoDB and ActiveMQ each have one instance and a dedicated ReadWriteOnce
-PVC. Longhorn stores two copies of each volume on separate workers.
-The Retain reclaim policy protects the backing volume from automatic deletion
-when its claim is deleted, but does not replace backups.
+Les composants sans état disposent de deux répliques réparties selon les noms d'hôte des workers. La contrainte de répartition tient compte des taints des nœuds et distingue les révisions des déploiements, ce qui permet de recréer les répliques sur le worker éligible restant.
 
-If a worker fails, surviving stateless replicas continue serving traffic.
-MongoDB and ActiveMQ may be temporarily unavailable while Kubernetes detects
-the failure, safely detaches the old volume and starts a replacement pod.
-The surviving storage replica preserves committed MongoDB data and persistent
-queue messages. Nonpersistent or unacknowledged messages may be lost or
-redelivered. This is recovery, not zero-downtime database or broker HA.
-Never force detach a volume until the old writer is fenced.
+MongoDB et ActiveMQ disposent chacun d'une instance et d'un PVC dédié de type `ReadWriteOnce`. Longhorn conserve deux copies de chaque volume sur des workers distincts. La politique de récupération `Retain` protège le volume contre sa suppression automatique lors de la suppression du PVC, mais ne remplace pas les sauvegardes.
 
-Stateless Deployments use a PodDisruptionBudget with `minAvailable: 1`.
-Their rolling update strategy allows one unavailable replica and no surge Pod,
-so the hard hostname spread constraint does not deadlock an update. The API
-Gateway and Position Tracker also use a startup probe to protect their slower
-Spring Boot startup from premature liveness restarts.
+En cas de panne d'un worker, les répliques sans état restantes continuent de traiter le trafic. MongoDB et ActiveMQ peuvent être temporairement indisponibles pendant que Kubernetes détecte la panne, détache le volume de manière sûre et démarre un Pod de remplacement.
 
-### Validation on Stella (10 Dec 2026)
+La réplique de stockage restante conserve les données MongoDB validées et les messages persistants de la file d'attente. Les messages non persistants ou non acquittés peuvent être perdus ou redistribués. Il s'agit d'une reprise après panne, et non d'une haute disponibilité sans interruption de la base de données ou du broker. Ne jamais forcer le détachement d'un volume tant que l'ancien processus d'écriture n'a pas été isolé.
 
-The three-node K3s test cluster was used with two workers. The two Longhorn
-replicas for MongoDB and ActiveMQ were placed on different workers.
+Les Deployments sans état utilisent un PodDisruptionBudget avec `minAvailable: 1`. Leur stratégie de mise à jour progressive autorise une réplique indisponible et aucun Pod supplémentaire, afin que la contrainte stricte de répartition par nom d'hôte ne bloque pas la mise à jour. L'API Gateway et le Position Tracker utilisent également une sonde de démarrage pour éviter les redémarrages prématurés pendant l'initialisation de Spring Boot.
 
-- Stopping `4kube-node3` made it `NotReady`; the workloads on `4kube-node2`
-  remained available. A request from the Web App to the API Gateway returned
-  HTTP 200 while the worker was down.
-- MongoDB continued accepting writes: the Fleetman document count increased
-  from 15,507 to 16,227 during the outage window.
-- Both stateful volumes became `degraded` while one replica was unavailable.
-  After the worker returned, the failed replica resources were removed so
-  Longhorn could rebuild them. Both volumes returned to `healthy` with two
-  running replicas, one on each worker.
-- The worker was restored before the default 300-second Pod eviction
-  toleration expired. Automatic rescheduling after that timeout was therefore
-  not measured. No precise recovery-time objective was recorded.
+#### Validation sur Stella (10 décembre 2026)
 
-This validates continued service from the surviving worker and storage
-recovery after the worker returns. It does not demonstrate zero downtime or
-automatic replacement while the failed worker remains offline.
+Les tests ont été réalisés sur un cluster K3s de trois nœuds, dont deux workers. Les deux répliques Longhorn de MongoDB et d'ActiveMQ étaient réparties sur des workers distincts.
 
-A second test stopped the worker hosting both stateful workloads. Kubernetes
-evicted the six affected Pods after 300 seconds. After correcting the spread
-constraint and Longhorn deletion policy during the outage, both volumes
-attached to the surviving worker and MongoDB and ActiveMQ became Ready.
-Nine of ten application Pods were Ready; the remaining gateway replica
-restarted under severe resource pressure on the 2 GiB, 2 vCPU worker.
-A clean repeat of the automatic failover and post-failover data integrity
-verification were not performed.
+- L'arrêt de `4kube-node3` a fait passer ce nœud à l'état `NotReady`. Les charges de travail sur `4kube-node2` sont restées disponibles. Une requête de la Web App vers l'API Gateway a retourné un code HTTP 200 pendant la panne.
+- MongoDB a continué d'accepter les écritures : le nombre de documents Fleetman est passé de 15 507 à 16 227 pendant la panne.
+- Les deux volumes sont passés à l'état `degraded` lorsqu'une réplique est devenue indisponible. Après le retour du worker, les ressources des répliques défaillantes ont été supprimées pour permettre leur reconstruction par Longhorn. Les deux volumes sont revenus à l'état `healthy`, avec deux répliques actives, une sur chaque worker.
+- Le worker a été rétabli avant l'expiration du délai de tolérance par défaut de 300 secondes précédant l'éviction des Pods. La replanification automatique après ce délai n'a donc pas été mesurée. Aucun objectif précis de temps de reprise n'a été relevé.
 
-## 1.6 - Moindre Privilège 
+Ce test valide la continuité du service sur le worker restant et la récupération du stockage après le retour du worker. Il ne démontre ni une absence d'interruption ni un remplacement automatique lorsque le worker défaillant reste hors ligne.
 
-Namespace : `namespace.yaml` applique le profil Pod Security Standards `restricted` (labels `enforce`, `audit` et `warn`). Tout Pod non conforme est refusé à l'admission.
+Un second test a consisté à arrêter le worker hébergeant les deux composants avec état. Kubernetes a évincé les six Pods concernés après 300 secondes. Après correction de la contrainte de répartition et de la politique de suppression Longhorn pendant la panne, les deux volumes ont été attachés au worker restant et MongoDB et ActiveMQ sont passés à l'état `Ready`.
 
-Pods et conteneurs : chaque chart définit, via `values.yaml`:
+Neuf des dix Pods applicatifs étaient prêts. La dernière réplique de l'API Gateway a redémarré en raison d'une forte pression sur les ressources du worker (2 Gio de RAM et 2 vCPU). Aucun nouveau test complet du basculement automatique ni aucune vérification de l'intégrité des données après basculement n'ont été réalisés.
+
+### 1.6 - Principe du moindre privilège
+
+Namespace : `namespace.yaml` applique le profil Pod Security Standards `restricted` (étiquettes `enforce`, `audit` et `warn`). Tout Pod non conforme est refusé à l'admission.
+
+Pods et conteneurs : chaque chart définit, via `values.yaml` :
 - `runAsNonRoot: true` avec un UID/GID fixe non nul (999 pour MongoDB, 65534 pour les autres composants) et `fsGroup` pour que les volumes montés soient accessibles en écriture ;
 - `seccompProfile: RuntimeDefault` ;
 - `allowPrivilegeEscalation: false` ;
 - `capabilities.drop: [ALL]` ;
 - `readOnlyRootFilesystem: true`.
 
+### 1.7 - Politiques réseau
 
-## 1.7 - Network policies
+Appliquer `NetworkPolicies/` après avoir créé le namespace et déployé les charts.
 
-Apply `NetworkPolicies/` after creating the namespace and deploying the charts.
-The namespace uses default-deny ingress and egress, with explicit rules for
-DNS, simulator-to-queue, tracker-to-queue and MongoDB, Web-App-to-API-Gateway,
-and API-Gateway-to-Position-Tracker traffic. The Envoy ingress rule belongs
-to the separate Gateway API part.
+Le namespace refuse par défaut les flux entrants et sortants. Des règles explicites autorisent le DNS, les communications du Position Simulator vers la file d'attente, du Position Tracker vers la file d'attente et MongoDB, de la Web App vers l'API Gateway et de l'API Gateway vers le Position Tracker.
 
-partie 2
-# Exposer `fleetman-web-app` avec Envoy Gateway
+La règle autorisant le trafic entrant depuis Envoy est traitée dans la partie consacrée à la Gateway API.
+
+## Partie 2 - Exposer `fleetman-web-app` avec Envoy Gateway
 
 Objectif : faire de la Gateway le seul point d'entrée HTTP externe de l'application, via la Gateway API.
 
-## 1. Vérifier le cluster
+### 2.1 - Vérifier le cluster
 
 ```bash
 kubectl get nodes -o wide
@@ -187,7 +149,7 @@ kubectl get svc fleetman-web-app -n fleetman -o yaml
 
 Noter le nom du Service, son namespace, son `port` et son `targetPort`. Les exemples ci-dessous supposent le port 80.
 
-## 2. Installer Envoy Gateway (v1.10.0)
+### 2.2 - Installer Envoy Gateway (v1.10.0)
 
 ```bash
 helm install eg oci://docker.io/envoyproxy/gateway-helm \
@@ -199,19 +161,19 @@ kubectl wait --timeout=5m -n envoy-gateway-system \
 kubectl get crd | grep gateway
 ```
 
-## 3. GatewayClass
+### 2.3 - GatewayClass
 
 `gateway/gatewayclass.yaml` :
 
-## 4. Gateway
+### 2.4 - Gateway
 
 `gateway/gateway.yaml` :
 
-## 5. HTTPRoute
+### 2.5 - HTTPRoute
 
 `gateway/httproute.yaml` :
 
-## 6. Appliquer et vérifier
+### 2.6 - Appliquer et vérifier
 
 ```bash
 kubectl apply -f gateway/
@@ -222,16 +184,16 @@ kubectl describe httproute fleetman-web-route -n fleetman
 
 La route doit afficher `Accepted=True` et `ResolvedRefs=True`.
 
-## 7. Vérifier le backend
+### 2.7 - Vérifier le backend
 
 ```bash
 kubectl get endpoints fleetman-web-app -n fleetman
 kubectl get svc fleetman-web-app -n fleetman -o jsonpath='{.spec.type}{"\n"}'
 ```
 
-Le Service doit avoir des endpoints et être de type `ClusterIP`.
+Le Service doit avoir des points de terminaison et être de type `ClusterIP`.
 
-## 8. NetworkPolicy
+### 2.8 - Politique réseau
 
 Si le namespace `fleetman` refuse le trafic par défaut, conserver cette politique et autoriser seulement le flux d'Envoy.
 
@@ -241,7 +203,7 @@ Si le namespace `fleetman` refuse le trafic par défaut, conserver cette politiq
 kubectl apply -f gateway/networkpolicy.yaml
 ```
 
-## 9. Tester (cluster local)
+### 2.9 - Tester (cluster local)
 
 Par défaut, Envoy Gateway crée le proxy dans `envoy-gateway-system`.
 
