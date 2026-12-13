@@ -57,4 +57,4 @@ strategy:
   type: Recreate
 persistence:
   size: 2Gi
-  storageClass: fleetman-replicated
+  storageClass: fleetman-local-path

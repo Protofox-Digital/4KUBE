@@ -27,7 +27,7 @@ probes:
     initialDelaySeconds: 30
 persistence:
   size: 2Gi
-  storageClass: fleetman-replicated
+  storageClass: fleetman-local-path
 auth:
   existingSecret: fleetman-mongodb-auth
   usernameKey: username
