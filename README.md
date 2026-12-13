@@ -283,3 +283,50 @@ curl -i http://localhost:8080/
 ```
 
 Sans LoadBalancer (kind par exemple), la Gateway peut rester sans adresse et afficher `Programmed=False`. Le test par port-forward reste possible si le proxy tourne.
+
+## Partie 3 - GitOps et ArgoCD
+
+### 3.1 - Installation d'ArgoCD
+
+```bash
+helm upgrade --install argocd argo/argo-cd -n argocd --create-namespace --version 10.20.9 -f argocd/values.yaml --wait
+```
+
+### 3.2 - Configuration initiale
+
+```bash
+kubectl -n argocd port-forward svc/argocd-server 8080:443 # Port forward pour accéder au serveur ArgoCD
+argocd -n argocd admin initial-password # Voir le mot de passe du compte admin
+```
+
+Une fois connecté à ArgoCD, modifier le mot de passe administrateur par défaut, puis se connecter via le CLI ArgoCD :
+
+```bash
+argocd login localhost:8080 --username admin --insecure --grpc-web
+```
+
+### 3.3 - Accès au depôt Git
+
+Le dépôt étant privé, il faut fournir des identifiants pour qu'ArgoCD puisse y accéder.
+
+Générer un token dans les paramètres d'un compte Github ayant accès au dépôt (Credentials => Fine grained personal access tokens => Generate new token).
+
+Le token doit avoir la permission "Contents" sur le repository (Read Only) et la permission Metadata (ajoutée automatiquement en Read Only).
+
+Utiliser ce token pour connecter ArgoCD au dépôt :
+```bash
+argocd repo add https://github.com/Protofox-Digital/4KUBE.git --username <username> --password <token>
+```
+
+### 3.4 - ApplicationSet
+
+Le fichier "fleetman-applicationset.yaml" est un ApplicationSet qui déploie les 6 composants en cherchant les répertoires avec le préfixe `fleetman-`, utilisé par les charts Helm des composants.
+
+Le répertoire "fleetman-lib", contenant la library chart, est exclue de l'ApplicationSet (exclude = true).
+
+Chaque application est configurée pour être déployée dans le namespace "fleetman", avec les options `prune` et `selfHeal` activées (suppression des ressources du cluster si l'application est supprimée dans Git + auto-réparation).
+
+L'application entière peut être démarrée avec la commande :
+```bash
+kubectl apply -f fleetman-applicationset.yaml
+```
